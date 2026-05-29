@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon Rituel du Jour</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        #date-du-jour {
+            font-size: 2.5rem;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+            font-weight: bold;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+        }
+
+        .liste-rituels {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Conteneur pour aligner la tâche et son bouton supprimer */
+        .ligne-tache {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Gros bouton de la tâche */
+        .tache-btn {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background-color: #ecf0f1;
+            border: 3px solid #bdc3c7;
+            border-radius: 15px;
+            padding: 20px;
+            font-size: 1.6rem;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .tache-btn.validee {
+            background-color: #2ecc71;
+            border-color: #27ae60;
+            color: white;
+        }
+
+        /* Bouton Supprimer (la croix rouge) */
+        .btn-supprimer {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 15px;
+            font-size: 1.4rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .btn-supprimer:active {
+            background-color: #c0392b;
+        }
+
+        .statut {
+            font-size: 2rem;
+        }
+
+        #bravo-msg {
+            display: none;
+            font-size: 2rem;
+            color: #27ae60;
+            margin-top: 30px;
+            font-weight: bold;
+        }
+
+        hr {
+            margin: 40px 0 20px 0;
+            border: 0;
+            border-top: 2px dashed #bdc3c7;
+        }
+
+        .zone-ajout {
+            background-color: #f9f9f9;
+            padding: 20px;
+            border-radius: 15px;
+            border: 2px solid #e0e0e0;
+        }
+
+        .zone-ajout h3 {
+            margin-top: 0;
+            color: #7f8c8d;
+            font-size: 1.4rem;
+        }
+
+        .input-tache {
+            width: 90%;
+            padding: 15px;
+            font-size: 1.3rem;
+            border: 2px solid #bdc3c7;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            box-sizing: border-box;
+        }
+
+        .btn-ajouter {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            width: 90%;
+        }
+
+        .btn-ajouter:active {
+            background-color: #2980b9;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="date-du-jour">Chargement...</div>
+
+        <div class="liste-rituels" id="liste"></div>
+
+        <div id="bravo-msg">🎉 Bravo ! Tout est fait pour aujourd'hui ! ❤️</div>
+
+        <hr>
+
+        <div class="zone-ajout">
+            <h3>Ajouter une tâche</h3>
+            <input type="text" id="nouvelle-tache-input" class="input-tache" placeholder="Ex: Arroser les fleurs 🪴">
+            <button onclick="ajouterNouvelleTache()" class="btn-ajouter">Ajouter à la liste</button>
+        </div>
+    </div>
+
+    <script>
+        let mesRituels = JSON.parse(localStorage.getItem('rituels_grands_parents')) || [
+            { texte: "Prendre les médicaments 💊", validee: false },
+            { texte: "Boire un litre d'eau 💧", validee: false }
+        ];
+
+        function afficherDate() {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const aujourdhui = new Date().toLocaleDateString('fr-FR', options);
+            document.getElementById('date-du-jour').innerText = aujourdhui;
+        }
+
+        function genererInterface() {
+            const conteneurListe = document.getElementById('liste');
+            conteneurListe.innerHTML = ""; 
+
+            mesRituels.forEach((rituel, index) => {
+                // Création d'une ligne globale
+                const ligne = document.createElement('div');
+                ligne.className = 'ligne-tache';
+
+                // Création du gros bouton de tâche
+                const bouton = document.createElement('div');
+                bouton.className = 'tache-btn';
+                if (rituel.validee) bouton.classList.add('validee');
+                
+                bouton.innerHTML = `
+                    <div class="tache-texte">${rituel.texte}</div>
+                    <div class="statut">${rituel.validee ? "✅" : "⬜"}</div>
+                `;
+                bouton.addEventListener('click', () => basculerTache(index));
+
+                // NOUVEAU : Création du bouton supprimer (la croix rouge)
+                const boutonSupprimer = document.createElement('button');
+                boutonSupprimer.className = 'btn-supprimer';
+                boutonSupprimer.innerHTML = '❌';
+                boutonSupprimer.title = 'Supprimer cette tâche';
+                // Quand on clique sur la croix, on appelle la fonction pour supprimer
+                boutonSupprimer.addEventListener('click', () => supprimerTache(index));
+
+                // On assemble la ligne
+                ligne.appendChild(bouton);
+                ligne.appendChild(boutonSupprimer);
+                
+                // On ajoute la ligne à la liste
+                conteneurListe.appendChild(ligne);
+            });
+
+            verifierSiToutEstFait();
+        }
+
+        function basculerTache(index) {
+            mesRituels[index].validee = !mesRituels[index].validee;
+            sauvegarderDonnees();
+            genererInterface();
+        }
+
+        function ajouterNouvelleTache() {
+            const input = document.getElementById('nouvelle-tache-input');
+            const texteTache = input.value.trim();
+
+            if (texteTache !== "") {
+                mesRituels.push({ texte: texteTache, validee: false });
+                sauvegarderDonnees();
+                genererInterface();
+                input.value = "";
+            }
+        }
+
+        // NOUVEAU : Fonction pour supprimer une tâche de la liste
+        function supprimerTache(index) {
+            // On retire l'élément du tableau grâce à son index
+            mesRituels.splice(index, 1);
+            // On sauvegarde la nouvelle liste
+            sauvegarderDonnees();
+            // On rafraîchit l'écran
+            genererInterface();
+        }
+
+        function sauvegarderDonnees() {
+            localStorage.setItem('rituels_grands_parents', JSON.stringify(mesRituels));
+        }
+
+        function verifierSiToutEstFait() {
+            const messageBravo = document.getElementById('bravo-msg');
+            
+            if (mesRituels.length > 0 && mesRituels.every(t => t.validee)) {
+                messageBravo.style.display = "block";
+            } else {
+                messageBravo.style.display = "none";
+            }
+        }
+
+        afficherDate();
+        genererInterface();
+    </script>
+</body>
+</html>
